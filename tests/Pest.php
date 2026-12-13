@@ -3,6 +3,7 @@
 use App\Billing\BillingGateway;
 use App\Billing\FakeBillingGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -29,7 +30,7 @@ function fakeBilling(): FakeBillingGateway
  * Send a webhook to the app, signed the same way Stripe signs it.
  *
  * @param  array<string, mixed>  $payload
- * @return TestResponse<\Illuminate\Http\Response>
+ * @return TestResponse<Response>
  */
 function postStripeWebhook(array $payload, ?string $secret = null, ?int $timestamp = null): TestResponse
 {
