@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum CancellationOutcome: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum CancellationOutcome: string implements HasColor, HasLabel
 {
     case Paused = 'paused';
     case Downgraded = 'downgraded';
@@ -26,5 +29,15 @@ enum CancellationOutcome: string
     public function label(): string
     {
         return ucfirst($this->value);
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label();
+    }
+
+    public function getColor(): string
+    {
+        return $this->retained() ? 'success' : 'danger';
     }
 }

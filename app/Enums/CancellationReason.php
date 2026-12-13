@@ -2,7 +2,9 @@
 
 namespace App\Enums;
 
-enum CancellationReason: string
+use Filament\Support\Contracts\HasLabel;
+
+enum CancellationReason: string implements HasLabel
 {
     case TooExpensive = 'too_expensive';
     case NotUsingEnough = 'not_using_enough';
@@ -37,5 +39,10 @@ enum CancellationReason: string
             self::Temporary => [RetentionOffer::Pause, RetentionOffer::Discount, RetentionOffer::Downgrade],
             self::MissingFeature, self::SwitchingProduct, self::Other => [RetentionOffer::Discount, RetentionOffer::Pause, RetentionOffer::Downgrade],
         };
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StripeEventStatus;
+use App\Jobs\ProcessStripeEvent;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -39,6 +40,16 @@ class StripeEvent extends Model
     public function isFinished(): bool
     {
         return in_array($this->status, [StripeEventStatus::Processed, StripeEventStatus::Skipped], true);
+    }
+
+    /**
+     * Queue a failed event again, e.g. after fixing the bug that made it fail.
+     */
+    public function retry(): void
+    {
+        $this->forceFill(['status' => StripeEventStatus::Pending, 'error' => null])->save();
+
+        ProcessStripeEvent::dispatch($this->id);
     }
 
     public function markAs(StripeEventStatus $status, ?string $error = null): void
