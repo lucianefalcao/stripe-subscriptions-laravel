@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use Database\Factories\SubscriptionFactory;
+use Illuminate\Support\Carbon;
 use Laravel\Cashier\Subscription as CashierSubscription;
 
 /**
- * @property \Illuminate\Support\Carbon|null $stripe_event_at
- * @property \Illuminate\Support\Carbon|null $pause_resumes_at
+ * @property Carbon|null $stripe_event_at
+ * @property Carbon|null $pause_resumes_at
  */
 class Subscription extends CashierSubscription
 {

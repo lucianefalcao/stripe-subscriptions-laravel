@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\StripeEventStatus;
 use App\Jobs\ProcessStripeEvent;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * A webhook event as received from Stripe. Stored before processing so
@@ -13,12 +14,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property string $stripe_event_id
  * @property string $type
- * @property \Illuminate\Support\Carbon $stripe_created_at
+ * @property Carbon $stripe_created_at
  * @property array<string, mixed> $payload
  * @property StripeEventStatus $status
  * @property int $attempts
  * @property string|null $error
- * @property \Illuminate\Support\Carbon|null $processed_at
+ * @property Carbon|null $processed_at
  */
 class StripeEvent extends Model
 {

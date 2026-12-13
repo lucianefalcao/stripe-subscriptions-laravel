@@ -3,10 +3,11 @@
 namespace App\Billing;
 
 use App\Enums\CancellationReason;
+use App\Models\Subscription;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
-use Laravel\Cashier\Subscription;
+use Laravel\Cashier\Subscription as CashierSubscription;
 
 /**
  * An in-memory stand-in for Stripe.
@@ -30,7 +31,8 @@ final class FakeBillingGateway implements BillingGateway
         // Here the subscription is created right away.
         $user->forceFill(['stripe_id' => $user->stripe_id ?? 'cus_fake_'.Str::random(10)])->save();
 
-        $subscription = $user->subscriptions()->create([
+        $subscription = Subscription::query()->create([
+            'user_id' => $user->id,
             'type' => $this->subscriptionType,
             'stripe_id' => 'sub_fake_'.Str::random(10),
             'stripe_status' => 'active',
@@ -55,7 +57,7 @@ final class FakeBillingGateway implements BillingGateway
         return $returnUrl;
     }
 
-    public function swap(Subscription $subscription, Price $price): void
+    public function swap(CashierSubscription $subscription, Price $price): void
     {
         $this->record('swap', ['subscription' => $subscription->stripe_id, 'price' => $price->stripeId]);
 
@@ -63,26 +65,26 @@ final class FakeBillingGateway implements BillingGateway
         $subscription->items()->update(['stripe_price' => $price->stripeId]);
     }
 
-    public function pause(Subscription $subscription, CarbonInterface $resumesAt): void
+    public function pause(CashierSubscription $subscription, CarbonInterface $resumesAt): void
     {
         $this->record('pause', ['subscription' => $subscription->stripe_id, 'resumes_at' => $resumesAt->getTimestamp()]);
 
         $subscription->forceFill(['pause_resumes_at' => $resumesAt])->save();
     }
 
-    public function applyCoupon(Subscription $subscription, string $couponId): void
+    public function applyCoupon(CashierSubscription $subscription, string $couponId): void
     {
         $this->record('applyCoupon', ['subscription' => $subscription->stripe_id, 'coupon' => $couponId]);
     }
 
-    public function cancelAtPeriodEnd(Subscription $subscription, CancellationReason $reason, ?string $feedback): void
+    public function cancelAtPeriodEnd(CashierSubscription $subscription, CancellationReason $reason, ?string $feedback): void
     {
         $this->record('cancel', ['subscription' => $subscription->stripe_id, 'reason' => $reason->value, 'feedback' => $feedback]);
 
         $subscription->forceFill(['ends_at' => now()->addMonth()])->save();
     }
 
-    public function resume(Subscription $subscription): void
+    public function resume(CashierSubscription $subscription): void
     {
         $this->record('resume', ['subscription' => $subscription->stripe_id]);
 

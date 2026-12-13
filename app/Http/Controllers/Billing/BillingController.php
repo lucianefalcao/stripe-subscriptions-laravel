@@ -55,7 +55,7 @@ class BillingController extends Controller
         $user = $request->user();
         $subscription = $user->billingSubscription();
 
-        abort_unless($subscription?->onGracePeriod(), 404);
+        abort_unless($subscription !== null && $subscription->onGracePeriod(), 404);
 
         $this->gateway->resume($subscription);
 

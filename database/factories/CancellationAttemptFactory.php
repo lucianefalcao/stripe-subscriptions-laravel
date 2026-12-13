@@ -23,10 +23,10 @@ class CancellationAttemptFactory extends Factory
     {
         return [
             'subscription_id' => Subscription::factory(),
-            'user_id' => fn (array $attributes) => Subscription::query()->findOrFail($attributes['subscription_id'])->user_id,
+            'user_id' => fn (array $attributes) => Subscription::query()->whereKey($attributes['subscription_id'])->firstOrFail()->user_id,
             'reason' => fake()->randomElement(CancellationReason::cases()),
             'feedback' => fake()->optional()->sentence(),
-            'stripe_price' => fn (array $attributes) => Subscription::query()->findOrFail($attributes['subscription_id'])->stripe_price,
+            'stripe_price' => fn (array $attributes) => Subscription::query()->whereKey($attributes['subscription_id'])->firstOrFail()->stripe_price,
             'offers_shown' => [RetentionOffer::Discount->value, RetentionOffer::Pause->value],
         ];
     }

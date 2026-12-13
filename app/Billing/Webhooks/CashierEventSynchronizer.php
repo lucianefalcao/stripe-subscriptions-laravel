@@ -4,6 +4,7 @@ namespace App\Billing\Webhooks;
 
 use Illuminate\Support\Str;
 use Laravel\Cashier\Http\Controllers\WebhookController;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Reuses Laravel Cashier's webhook handlers (which keep the local
@@ -38,7 +39,7 @@ class CashierEventSynchronizer extends WebhookController
      * cancel_at instead and avoid an API call inside webhook processing.
      *
      * @param  array<string, mixed>  $payload
-     * @return \Symfony\Component\HttpFoundation\Response|null
+     * @return Response|null
      */
     protected function handleCustomerSubscriptionUpdated(array $payload)
     {

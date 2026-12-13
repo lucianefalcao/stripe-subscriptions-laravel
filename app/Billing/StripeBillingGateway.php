@@ -20,7 +20,7 @@ final class StripeBillingGateway implements BillingGateway
                 'allow_promotion_codes' => true,
             ]);
 
-        return (string) $checkout->url;
+        return (string) $checkout->asStripeCheckoutSession()->url;
     }
 
     public function billingPortalUrl(User $user, string $returnUrl): string
