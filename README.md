@@ -1,58 +1,176 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Stripe Subscription Billing for Laravel
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A small, complete Laravel 13 app that shows how to build Stripe subscription billing that holds up in production:
 
-## About Laravel
+- **Monthly and yearly plans** sold through Stripe Checkout, with plan changes and the Stripe Billing Portal.
+- **Webhooks that never double-process**: signature check, de-duplication by event id, a queued job with retries, and protection against events that arrive out of order.
+- **A cancel flow that tries to keep the customer**: it asks why, then offers a pause, a downgrade or a discount that fits the reason, before cancelling at the end of the paid period.
+- **A Filament admin panel** with subscribers, every cancellation attempt and its outcome, the save rate, and a log of webhook events with a retry button.
+- **58 tests that never call Stripe**, plus Larastan at level 8 and Pint, all run in CI.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Built with Laravel 13, Laravel Cashier 16, Filament 5, Pest 4 and Larastan 3.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Screenshots
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+> _Add screenshots here._
+>
+> | Pricing | Cancel flow offers | Admin: cancellations |
+> | --- | --- | --- |
+> | `docs/pricing.png` | `docs/cancel-offers.png` | `docs/admin-cancellations.png` |
 
-## Learning Laravel
+## How it fits together
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```
+Browser ──> Controllers ──> CancellationFlow / RetentionOfferPolicy
+                 │                       │
+                 └────────> BillingGateway (interface)
+                              ├─ StripeBillingGateway  (Laravel Cashier → Stripe API)
+                              └─ FakeBillingGateway    (tests and local demo)
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+Stripe ──> POST /stripe/webhook ──> stripe_events table ──> ProcessStripeEvent (queued)
+                                                               └─> StripeEventProcessor
+                                                                     └─> Cashier's webhook handlers
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+| Where | What |
+| --- | --- |
+| `config/billing.php` | Plans, Stripe price ids, retention coupon and pause rules |
+| `app/Billing/BillingGateway.php` | The only door to Stripe for the rest of the app |
+| `app/Http/Controllers/StripeWebhookController.php` | Verifies, stores and queues webhooks |
+| `app/Billing/Webhooks/StripeEventProcessor.php` | Applies an event once, in the right order |
+| `app/Billing/RetentionOfferPolicy.php` | Which offers a customer sees, and in which order |
+| `app/Billing/CancellationFlow.php` | Reason → offers → accept or cancel |
+| `app/Filament` | Admin panel |
+| `tests/` | Pest test suite |
 
-## Contributing
+## Technical decisions
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 1. Webhooks are idempotent
 
-## Code of Conduct
+Stripe delivers each event **at least once**, so the same event can arrive twice, and a slow response makes Stripe retry.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- The controller verifies the `Stripe-Signature` header (with Stripe's tolerance window against replays) and rejects anything unsigned with `400`.
+- It stores the event in `stripe_events`, which has a **unique index on the Stripe event id**. A duplicate is detected by the database, not by a "check then insert" race, and is answered with `200` so Stripe stops retrying.
+- It then queues `ProcessStripeEvent` and answers `200` right away. Stripe does not wait for our business logic.
+- If the queue is down, the stored event is removed and the request fails with `500`, so Stripe sends it again later instead of the event being lost.
+- The processor locks the event row and does nothing if the event is already processed, so running the same job twice is harmless.
 
-## Security Vulnerabilities
+### 2. Events can arrive out of order
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Stripe does not guarantee order. A late `customer.subscription.updated` could overwrite a newer state, or bring back a subscription that was already cancelled.
+
+Each subscription stores `stripe_event_at`, the Stripe `created` timestamp of the newest event applied to it. Older events are **skipped and kept in the log with the reason**. Because Stripe timestamps have one-second precision, an event from the same second can never turn a cancelled subscription back into an active one.
+
+An `updated` event that arrives before its `created` event is fine: the subscription is created from the update, and the late `created` event is skipped.
+
+### 3. Failures are visible and recoverable
+
+`ProcessStripeEvent` retries 5 times with growing gaps (10 s to 15 min). Each event records its status (`pending`, `processed`, `skipped`, `failed`), the number of attempts and the last error. The admin panel lists failed events and can queue one again after a fix.
+
+### 4. Reuse Cashier, but no API calls inside webhook processing
+
+Cashier's own webhook handlers already know how to sync subscriptions and items, so the app reuses them (`CashierEventSynchronizer`) instead of rewriting them. The app replaces Cashier's HTTP endpoint with its own to add storage, de-duplication and ordering.
+
+One change: when `cancel_at_period_end` is set, Cashier asks the Stripe API for the period end. The event already contains that date, so the synchronizer passes it along and webhook processing stays free of API calls.
+
+### 5. The cancel flow follows the customer's reason
+
+The customer first picks a reason, then sees only the offers that make sense, the most relevant first:
+
+| Reason | Offers, in order |
+| --- | --- |
+| Too expensive | Discount, downgrade, pause |
+| Not using it enough | Downgrade, pause, discount |
+| I only need a break | Pause, discount, downgrade |
+| Missing feature, switching, other | Discount, pause, downgrade |
+
+Rules that protect revenue:
+
+- **Discount**: a Stripe coupon (30% off for 3 months by default), offered **once per customer**.
+- **Downgrade**: only when a cheaper plan exists on the same billing interval.
+- **Pause**: monthly plans only, not while already paused, at most once every 12 months. It uses Stripe's `pause_collection` with `void`, so no invoice is charged while paused.
+- **Cancel**: at period end. The customer keeps access until then and can resume with one click. The reason and comment are sent to Stripe as `cancellation_details`, so Stripe's own reports show them too.
+
+Every visit to the flow is stored in `cancellation_attempts`, including the offers shown. The admin dashboard shows the save rate over the last 30 days, and attempts with no outcome show up as abandoned. An offer that was not shown to the customer cannot be accepted by posting to its URL.
+
+### 6. Stripe sits behind one interface
+
+Controllers and services depend on `BillingGateway`, never on Stripe or Cashier's checkout directly. An architecture test enforces that only the gateway and the webhook endpoint use the Stripe SDK. The same seam gives a `FakeBillingGateway` for tests and for clicking through the app without a Stripe account.
+
+### 7. Testing without Stripe
+
+- Calls to Stripe go through `FakeBillingGateway`, which records each call so tests can assert on it, for example "the retention coupon was applied" or "the reason was passed to Stripe".
+- Webhook tests build realistic event payloads and **sign them with the test secret**, so the real signature verification runs.
+- `STRIPE_SECRET` is empty in `phpunit.xml`. Any accidental call to the Stripe API would fail the suite.
+
+## Running it locally
+
+Requirements: PHP 8.3+ with `bcmath`, `intl` and `pdo_sqlite`, and Composer.
+
+```bash
+composer run setup      # install, create .env and the SQLite database, migrate and seed
+php artisan serve
+```
+
+Demo users created by the seeder (password `password`):
+
+- `customer@example.com`: a customer without a subscription
+- `admin@example.com`: can open the admin panel at `/admin`
+
+### Option A: without a Stripe account
+
+`.env.example` sets `BILLING_GATEWAY=fake`. Subscribing, changing plans and the whole cancel flow work locally, with no network calls. This is the quickest way to look around.
+
+### Option B: with Stripe test mode and the Stripe CLI
+
+1. In `.env`, set `BILLING_GATEWAY=stripe` and your **test** keys `STRIPE_KEY` and `STRIPE_SECRET`. Never commit real keys.
+2. Create the products, prices and the retention coupon in test mode:
+
+   ```bash
+   stripe products create --name="Starter"
+   stripe prices create --product=prod_... --currency=usd --unit-amount=900 -d "recurring[interval]=month"
+   stripe prices create --product=prod_... --currency=usd --unit-amount=9000 -d "recurring[interval]=year"
+
+   stripe products create --name="Pro"
+   stripe prices create --product=prod_... --currency=usd --unit-amount=2900 -d "recurring[interval]=month"
+   stripe prices create --product=prod_... --currency=usd --unit-amount=29000 -d "recurring[interval]=year"
+
+   stripe coupons create --id=retention_30_off_3_months --percent-off=30 --duration=repeating --duration-in-months=3
+   ```
+
+   Put the four price ids in `STRIPE_PRICE_*` and the coupon id in `STRIPE_RETENTION_COUPON`.
+3. Turn on the customer portal in the Stripe Dashboard (test mode), so the "Payment method and invoices" button works.
+4. Forward webhooks to the app and copy the signing secret it prints into `STRIPE_WEBHOOK_SECRET`:
+
+   ```bash
+   stripe listen --forward-to localhost:8000/stripe/webhook \
+     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.updated,customer.deleted,invoice.payment_action_required,invoice.payment_succeeded
+   ```
+
+5. Run a queue worker in another terminal, since webhooks are processed on the queue:
+
+   ```bash
+   php artisan queue:work
+   ```
+
+6. Subscribe with the test card `4242 4242 4242 4242`, any future date and any CVC.
+
+To try ordering and duplicates, resend an event from the Stripe CLI (`stripe events resend evt_...`) and watch it show up as skipped or ignored in **Admin → Webhook events**.
+
+## Tests and code quality
+
+```bash
+composer test       # Pest
+composer analyse    # Larastan, level 8
+composer lint       # Pint
+```
+
+GitHub Actions runs all three on every push and pull request (`.github/workflows/ci.yml`).
+
+## Not covered on purpose
+
+To keep the example focused, it leaves out: emails for failed payments (Stripe's own dunning emails cover the basics), taxes, metered billing, multiple seats, and a full authentication system (the login is minimal; a real app would use a starter kit or Laravel Fortify).
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT
