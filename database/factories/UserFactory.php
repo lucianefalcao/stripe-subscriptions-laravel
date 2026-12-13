@@ -42,4 +42,21 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_admin' => true,
+        ]);
+    }
+
+    /**
+     * A user that already exists as a customer in Stripe.
+     */
+    public function customer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'stripe_id' => 'cus_'.Str::random(14),
+        ]);
+    }
 }

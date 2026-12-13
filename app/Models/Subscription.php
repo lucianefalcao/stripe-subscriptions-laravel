@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\SubscriptionFactory;
 use Laravel\Cashier\Subscription as CashierSubscription;
 
 /**
@@ -25,5 +26,10 @@ class Subscription extends CashierSubscription
     public function isPaused(): bool
     {
         return $this->pause_resumes_at !== null && $this->pause_resumes_at->isFuture();
+    }
+
+    protected static function newFactory(): SubscriptionFactory
+    {
+        return SubscriptionFactory::new();
     }
 }
