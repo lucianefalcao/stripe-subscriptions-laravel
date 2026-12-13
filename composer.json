@@ -1,9 +1,17 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "example/stripe-subscriptions-laravel",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "A Laravel 13 reference app for Stripe subscription billing: idempotent webhooks, a retention-first cancel flow and a Filament admin.",
+    "keywords": [
+        "laravel",
+        "stripe",
+        "cashier",
+        "subscriptions",
+        "webhooks",
+        "filament",
+        "saas"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",
@@ -70,6 +78,12 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "analyse": [
+            "@php vendor/bin/phpstan analyse --memory-limit=1G"
+        ],
+        "lint": [
+            "@php vendor/bin/pint --test"
         ]
     },
     "extra": {

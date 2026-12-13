@@ -25,8 +25,8 @@ return [
             'description' => 'For solo founders getting started.',
             'features' => ['1 project', 'Email support', 'Basic reports'],
             'prices' => [
-                'monthly' => ['id' => env('STRIPE_PRICE_STARTER_MONTHLY', 'price_starter_monthly'), 'amount' => 900],
-                'yearly' => ['id' => env('STRIPE_PRICE_STARTER_YEARLY', 'price_starter_yearly'), 'amount' => 9000],
+                'monthly' => ['id' => env('STRIPE_PRICE_STARTER_MONTHLY') ?: 'price_starter_monthly', 'amount' => 900],
+                'yearly' => ['id' => env('STRIPE_PRICE_STARTER_YEARLY') ?: 'price_starter_yearly', 'amount' => 9000],
             ],
         ],
         'pro' => [
@@ -34,8 +34,8 @@ return [
             'description' => 'For growing teams.',
             'features' => ['Unlimited projects', 'Priority support', 'Advanced reports', 'Team members'],
             'prices' => [
-                'monthly' => ['id' => env('STRIPE_PRICE_PRO_MONTHLY', 'price_pro_monthly'), 'amount' => 2900],
-                'yearly' => ['id' => env('STRIPE_PRICE_PRO_YEARLY', 'price_pro_yearly'), 'amount' => 29000],
+                'monthly' => ['id' => env('STRIPE_PRICE_PRO_MONTHLY') ?: 'price_pro_monthly', 'amount' => 2900],
+                'yearly' => ['id' => env('STRIPE_PRICE_PRO_YEARLY') ?: 'price_pro_yearly', 'amount' => 29000],
             ],
         ],
     ],
@@ -45,7 +45,7 @@ return [
     */
     'retention' => [
         // A Stripe coupon id, e.g. 30% off, duration "repeating" for 3 months.
-        'coupon' => env('STRIPE_RETENTION_COUPON', 'retention_30_off_3_months'),
+        'coupon' => env('STRIPE_RETENTION_COUPON') ?: 'retention_30_off_3_months',
         'coupon_label' => '30% off your next 3 months',
 
         // How long a paused subscription stays paused.
