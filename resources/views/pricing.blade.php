@@ -53,13 +53,4 @@
             </article>
         @endforeach
     </div>
-
-    <aside class="hood" aria-labelledby="hood-title">
-        <h2 id="hood-title">What happens when you subscribe</h2>
-        <ol>
-            <li>The app creates a Stripe Checkout session and sends you there to pay.</li>
-            <li>Stripe sends a signed webhook. The app stores it once, keyed by event id, and processes it on a queue.</li>
-            <li>Your subscription appears on the Billing page as soon as that event is applied.</li>
-        </ol>
-    </aside>
 @endsection

@@ -50,13 +50,4 @@
             <a href="{{ route('billing.show') }}">Never mind, keep my plan</a>
         </div>
     </section>
-
-    <aside class="hood" aria-labelledby="hood-title">
-        <h2 id="hood-title">How the offers are chosen</h2>
-        <ul>
-            <li>The offer that answers your reason comes first.</li>
-            <li>The discount is a Stripe coupon, offered once per customer. A pause is only offered on monthly plans, at most once every 12 months.</li>
-            <li>Cancelling happens at period end, and your reason is sent to Stripe as <code>cancellation_details</code>.</li>
-        </ul>
-    </aside>
 @endsection

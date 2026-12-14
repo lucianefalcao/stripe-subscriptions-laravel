@@ -89,13 +89,5 @@
                 @endif
             </div>
         </div>
-
-        <aside class="hood" aria-labelledby="hood-title">
-            <h2 id="hood-title">How this page stays in sync</h2>
-            <ul>
-                <li>Plan changes go through one <code>BillingGateway</code> interface, so the app never calls Stripe from a controller.</li>
-                <li>Stripe webhooks keep the status up to date. Each event is applied once, and an older event never overwrites a newer state.</li>
-            </ul>
-        </aside>
     @endif
 @endsection

@@ -336,20 +336,6 @@ dl.facts dd { margin: 0; font-weight: 500; }
 .options .option-price { color: var(--muted); font-variant-numeric: tabular-nums; }
 .options .btn { min-height: 38px; padding: .4rem .9rem; }
 
-/* ---------- Under the hood ---------- */
-
-.hood {
-    margin-top: 3rem;
-    padding: 1.25rem 1.5rem;
-    border: 1px dashed var(--note);
-    border-radius: 6px;
-    font-size: .9375rem;
-    max-width: 46rem;
-}
-.hood h2 { font-family: var(--sans); font-size: var(--step-0); font-weight: 700; margin-bottom: .5rem; }
-.hood ol, .hood ul { margin: 0; padding-left: 1.25rem; }
-.hood li + li { margin-top: .35rem; }
-
 /* ---------- Forms ---------- */
 
 .form-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2rem; }
