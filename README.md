@@ -12,11 +12,17 @@ Built with Laravel 13, Laravel Cashier 16, Filament 5, Pest 4 and Larastan 3.
 
 ## Screenshots
 
-> _Add screenshots here._
->
-> | Pricing | Cancel flow offers | Admin: cancellations |
-> | --- | --- | --- |
-> | `docs/pricing.png` | `docs/cancel-offers.png` | `docs/admin-cancellations.png` |
+**Pricing.** Monthly and yearly plans, sold through Stripe Checkout.
+
+![Pricing page with the Starter and Pro plans](docs/pricing.png)
+
+**Cancel flow.** After the customer picks a reason, the offer that answers it comes first.
+
+![Retention offers shown before cancelling: a discount, a downgrade and a pause](docs/cancel-offers.png)
+
+**Admin: cancellations.** Every attempt, with the reason, the offers shown and the outcome.
+
+![Filament admin listing cancellation attempts and their outcomes](docs/admin-cancellations.png)
 
 ## How it fits together
 
